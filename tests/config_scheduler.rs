@@ -29,6 +29,7 @@ fn budget(jobs: usize, cpu: u64, memory: u64) -> Budget {
         jobs,
         cpu,
         memory: Some(memory),
+        memory_scope: MemoryScope::Host,
         reserve_memory: 0,
         queue_timeout: Some(Duration::from_secs(120)),
     }

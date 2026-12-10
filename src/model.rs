@@ -203,12 +203,21 @@ pub enum TaskKind {
     Service,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MemoryScope {
+    #[default]
+    Host,
+    Project,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scheduling {
     pub jobs: Option<Auto<usize>>,
     pub cpu: Option<Auto<Cpu>>,
     pub memory: Option<Auto<Memory>>,
+    pub memory_scope: Option<MemoryScope>,
     pub reserve_memory: Option<Memory>,
     pub queue_timeout: Option<Timeout>,
 }

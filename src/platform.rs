@@ -342,9 +342,9 @@ fn discover_macos(snapshot: &mut ResourceSnapshot) {
             .push(format!("macOS memory pressure level={pressure}"));
         if pressure > 1 {
             snapshot.memory_available = Some(0);
-            snapshot
-                .warnings
-                .push("macOS reports elevated memory pressure; new admission is paused".into());
+            snapshot.warnings.push(
+                "macOS reports elevated memory pressure; host-scoped admission is paused".into(),
+            );
         }
     } else {
         snapshot.warnings.push(

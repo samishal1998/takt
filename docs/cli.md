@@ -77,13 +77,14 @@ TAKT_JOBS=2 TAKT_OUTPUT=plain takt run checks
 takt run checks --memory 2GiB --queue-timeout 30s
 ```
 
-The host's resource ceilings still constrain explicit budgets. `--enforcement
-required` refuses to launch commands when requested protection cannot be
-verified. See [configuration](configuration.md#requests-and-limits) for resource
+Host ceilings constrain CPU and host-scoped memory budgets. A configuration can
+set `scheduling.memory_scope: project` to use a fixed memory budget. The
+`--enforcement required` option requires verifiable workload protection before
+launch. See [configuration](configuration.md#requests-and-limits) for resource
 units, defaults, and the distinction between requests and limits.
 
-Per-task execution timeouts, `stop_grace`, `reserve_memory`, and `service_failure`
-are configuration settings; they have no dedicated CLI flags in v0.1.
+Per-task execution timeouts, `stop_grace`, `memory_scope`, `reserve_memory`,
+and `service_failure` are configuration settings with no dedicated CLI flags.
 
 ## Output
 

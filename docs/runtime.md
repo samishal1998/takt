@@ -25,15 +25,17 @@ Execution timeout defaults to off and excludes waiting; stop grace is separate.
 An inferred request starts at 1 CPU and 1 GiB and can shrink to fit total capacity.
 File defaults count as explicit requests. CPU and memory limits are independent
 from requests. Automatic memory reserve is the larger of 256 MiB or 15% of initial
-headroom. Unknown memory headroom is reported and defaults to one job. OS ceilings
-bound requested budgets. Read-only plans show effective policy and provenance.
+headroom. Unknown host memory headroom defaults to one job in host scope. OS
+ceilings bound CPU and host-scoped memory budgets. Project-scoped memory uses the
+configured budget and accounts for active task trees. Read-only plans show the
+memory scope, effective policy, and provenance.
 
 Ready work uses eligibility FIFO with lexical identifier tie-breaking. Smaller
 fitting tasks may pass blocked work until five-second aging reserves newly available
 capacity for older work. Services count for their entire lifetime. Impossibly large
 requests and service-reservation deadlocks are errors. Resource queue timeout is
-120 seconds and excludes ordinary dependency waiting. Live pressure pauses admission
-without terminating healthy tasks.
+120 seconds and excludes ordinary dependency waiting. With host memory scope,
+live pressure pauses admission without terminating healthy tasks.
 
 ## Readiness
 

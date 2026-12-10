@@ -43,6 +43,10 @@
             }
           ]
         },
+        "memory_scope": {
+          "enum": ["host", "project"],
+          "default": "host"
+        },
         "reserve_memory": {
           "$ref": "#/$defs/memory"
         },
@@ -56,6 +60,14 @@
             }
           ]
         }
+      },
+      "if": {
+        "required": ["memory_scope"],
+        "properties": { "memory_scope": { "const": "project" } }
+      },
+      "then": {
+        "required": ["memory"],
+        "properties": { "memory": { "$ref": "#/$defs/memory" } }
       }
     },
     "enforcement": {

@@ -35,6 +35,11 @@ pub fn select(config: &Config, names: &[String]) -> Result<Selection, String> {
     Ok(Selection { roots, tasks })
 }
 pub fn validate(config: &Config) -> Result<(), String> {
+    if config.scheduling.memory_scope == Some(MemoryScope::Project)
+        && !matches!(config.scheduling.memory, Some(Auto::Value(_)))
+    {
+        return Err("scheduling.memory_scope: project requires an explicit memory budget".into());
+    }
     if config.tasks.is_empty() {
         return Err("configuration must define at least one task".into());
     }
