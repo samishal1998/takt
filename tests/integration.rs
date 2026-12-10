@@ -581,6 +581,62 @@ fn macos_required_aggregate_memory_refuses_before_launch() {
     assert!(!result.has_event("task_started", "a"));
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn project_memory_admission_tracks_macos_critical_pressure() {
+    let scratch = Scratch::new();
+    let library = scratch.0.join("memory-pressure.dylib");
+    let compiler = Command::new("clang")
+        .args(["-dynamiclib", "-Wall", "-Wextra", "-Werror", "-o"])
+        .arg(&library)
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/support/macos_memory_pressure.c"
+        ))
+        .output()
+        .unwrap();
+    assert!(
+        compiler.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiler.stderr)
+    );
+    let mut config = configuration(json!({"check": fixture(&["exit", "0"])}));
+    config["scheduling"]["memory_scope"] = json!("project");
+    let path = scratch.config(&config);
+
+    for (initial_pressure, expect_queue) in [("warning", false), ("critical", true)] {
+        let result = run(command()
+            .env("DYLD_INSERT_LIBRARIES", &library)
+            .env("TAKT_TEST_INITIAL_PRESSURE", initial_pressure)
+            .args(["run", "check", "--file"])
+            .arg(&path));
+        result.code(0);
+        let events = result.events();
+        let started = events
+            .iter()
+            .find(|event| event["event"] == "run_started")
+            .unwrap();
+        assert_eq!(started["budget"]["discovered"]["memory_available"], 0);
+        let launched = events
+            .iter()
+            .position(|event| event["event"] == "task_starting" && event["task_id"] == "check")
+            .unwrap();
+        let queued = events.iter().position(|event| {
+            event["event"] == "queue"
+                && event["task_id"] == "check"
+                && event["reason"] == "live_memory_pressure"
+        });
+        if expect_queue {
+            assert!(
+                queued.is_some_and(|index| index < launched),
+                "critical pressure must queue the task before warning pressure lets it launch"
+            );
+        } else {
+            assert!(queued.is_none(), "warning pressure must permit admission");
+        }
+    }
+}
+
 // Used by release smoke tests as well as ordinary Cargo integration tests.
 #[test]
 fn help_and_doctor_are_available_without_a_configuration() {

@@ -115,7 +115,7 @@
     },
     "snapshot": {
       "type": "object", "required": ["cpu_millis", "memory_available", "provenance", "warnings"],
-      "properties": { "cpu_millis": { "$ref": "#/$defs/nullableUint" }, "memory_available": { "$ref": "#/$defs/nullableUint" }, "provenance": { "type": "array", "items": { "type": "string" } }, "warnings": { "type": "array", "items": { "type": "string" } } }
+      "properties": { "cpu_millis": { "$ref": "#/$defs/nullableUint" }, "memory_available": { "$ref": "#/$defs/nullableUint" }, "critical_memory_pressure": { "type": "boolean" }, "provenance": { "type": "array", "items": { "type": "string" } }, "warnings": { "type": "array", "items": { "type": "string" } } }
     },
     "capabilities": {
       "type": "object", "required": ["cpu", "aggregate_memory", "per_task_memory", "process_tree_containment", "descendant_accounting", "swap", "details"],

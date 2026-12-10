@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 pub struct ResourceSnapshot {
     pub cpu_millis: Option<u64>,
     pub memory_available: Option<u64>,
+    pub critical_memory_pressure: bool,
     pub provenance: Vec<String>,
     pub warnings: Vec<String>,
 }
@@ -73,6 +74,7 @@ pub fn discover() -> ResourceSnapshot {
     let mut snapshot = ResourceSnapshot {
         cpu_millis: None,
         memory_available: None,
+        critical_memory_pressure: false,
         provenance: Vec::new(),
         warnings: Vec::new(),
     };
@@ -337,13 +339,21 @@ fn discover_macos(snapshot: &mut ResourceSnapshot) {
         )
     };
     if result == 0 {
+        // The sysctl returns the dispatch pressure level, where critical is 0x04.
+        const MEMORY_PRESSURE_CRITICAL: libc::c_int = 0x04;
+        snapshot.critical_memory_pressure = pressure == MEMORY_PRESSURE_CRITICAL;
         snapshot
             .provenance
             .push(format!("macOS memory pressure level={pressure}"));
         if pressure > 1 {
             snapshot.memory_available = Some(0);
             snapshot.warnings.push(
-                "macOS reports elevated memory pressure; host-scoped admission is paused".into(),
+                if snapshot.critical_memory_pressure {
+                    "macOS reports critical memory pressure; admission is paused"
+                } else {
+                    "macOS reports elevated memory pressure; host-scoped admission is paused"
+                }
+                .into(),
             );
         }
     } else {

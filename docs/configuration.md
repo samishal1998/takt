@@ -87,8 +87,10 @@ requests that cannot fit are errors.
 `scheduling.memory_scope: project` requires a fixed `scheduling.memory` value,
 for example `6GiB`. It uses that value as the aggregate budget. Admission counts
 the greater of each active task tree's reservation and its latest measured usage.
-Host headroom, host memory pressure, and `reserve_memory` do not affect admission.
-Takt's workload memory limits and the operating system's limits still apply.
+Host headroom, `reserve_memory`, and macOS warning-level memory pressure do not
+affect project admission. On macOS, critical memory pressure pauses new work in
+the queue until pressure drops or the queue timeout expires. Takt's workload
+memory limits and the operating system's limits still apply.
 
 `scheduling.queue_timeout` defaults to `120s` and counts waiting for capacity,
 excluding ordinary dependency waiting. Task `timeout` starts after execution is

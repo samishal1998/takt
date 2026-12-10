@@ -28,6 +28,7 @@ pub struct TaskRequest {
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub available_memory: Option<u64>,
+    pub critical_memory_pressure: bool,
     pub usage: BTreeMap<String, u64>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -458,6 +459,9 @@ impl Scheduler {
             return Some(QueueReason::MemoryBudget);
         }
         if self.budget.memory_scope == MemoryScope::Project {
+            if snapshot.critical_memory_pressure {
+                return Some(QueueReason::LiveMemoryPressure);
+            }
             let observed_excess: u128 = self
                 .active()
                 .iter()

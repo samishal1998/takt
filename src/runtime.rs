@@ -142,6 +142,7 @@ pub fn run(
     );
     let observation = platform::discover();
     let mut available_memory = observation.memory_available;
+    let mut critical_memory_pressure = observation.critical_memory_pressure;
     for warning in observation.warnings {
         output.emit("warning", None, json!({"message":warning}));
     }
@@ -219,8 +220,10 @@ pub fn run(
             .values()
             .any(|task| task.child.needs_process_observation());
         let sample_descendants = now >= next_observation && fallback_observation;
-        if sample_usage && budget.memory_scope == MemoryScope::Host {
-            available_memory = platform::discover().memory_available;
+        if sample_usage && (budget.memory_scope == MemoryScope::Host || cfg!(target_os = "macos")) {
+            let observation = platform::discover();
+            available_memory = observation.memory_available;
+            critical_memory_pressure = observation.critical_memory_pressure;
         }
         if sample_usage || sample_descendants {
             next_observation = now + Duration::from_millis(200);
@@ -481,6 +484,7 @@ pub fn run(
             started.elapsed(),
             &Snapshot {
                 available_memory,
+                critical_memory_pressure,
                 usage,
             },
         ));

@@ -35,7 +35,9 @@ fitting tasks may pass blocked work until five-second aging reserves newly avail
 capacity for older work. Services count for their entire lifetime. Impossibly large
 requests and service-reservation deadlocks are errors. Resource queue timeout is
 120 seconds and excludes ordinary dependency waiting. With host memory scope,
-live pressure pauses admission without terminating healthy tasks.
+live pressure pauses admission without terminating healthy tasks. On macOS,
+critical memory pressure also pauses project-scoped admission. Project-scoped
+work can start at warning pressure when it fits the configured budget.
 
 ## Readiness
 

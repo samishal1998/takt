@@ -456,6 +456,7 @@ groups:
         let host = platform::ResourceSnapshot {
             cpu_millis: Some(2_000),
             memory_available: Some(0),
+            critical_memory_pressure: false,
             provenance: vec!["macOS memory pressure level=2".into()],
             warnings: vec![],
         };
@@ -470,8 +471,20 @@ groups:
         let mut scheduler = Scheduler::new(&config, selection, budget).unwrap();
         let mut snapshot = Snapshot {
             available_memory: host.memory_available,
-            usage: BTreeMap::new(),
+            critical_memory_pressure: true,
+            ..Snapshot::default()
         };
+        assert!(scheduler.tick(Duration::ZERO, &snapshot).is_empty());
+        assert!(matches!(
+            scheduler.state("check"),
+            Some(State::Queued {
+                reason: QueueReason::LiveMemoryPressure,
+                ..
+            })
+        ));
+
+        // Headroom stays zero as the host moves from critical to warning.
+        snapshot.critical_memory_pressure = false;
         assert_eq!(
             scheduler.tick(Duration::ZERO, &snapshot),
             [Action::Launch("check".into())]
