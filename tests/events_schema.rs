@@ -2,6 +2,8 @@
 mod event_contract;
 
 use serde_json::{Value, json};
+use std::path::Path;
+use takt::config::{self, Format};
 
 fn schema() -> jsonschema::Validator {
     let schema: Value = serde_json::from_str(include_str!("../schema/events.schema.json")).unwrap();
@@ -66,5 +68,27 @@ fn configuration_examples_match_the_published_schema() {
         if let Err(error) = validator.validate(&value) {
             panic!("{} violates configuration schema: {error}", path.display());
         }
+    }
+}
+
+#[test]
+fn project_memory_scope_requires_a_fixed_budget_in_configuration() {
+    let schema: Value = serde_json::from_str(include_str!("../schema/takt.schema.json")).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let mut value = json!({
+        "version": 1,
+        "scheduling": {"memory_scope": "project"},
+        "tasks": {"check": {"kind": "task", "command": ["true"]}}
+    });
+    for memory in [None, Some(json!("auto")), Some(json!("6GiB"))] {
+        if let Some(memory) = memory {
+            value["scheduling"]["memory"] = memory;
+        }
+        let valid = value["scheduling"]["memory"] == "6GiB";
+        assert_eq!(validator.is_valid(&value), valid);
+        assert_eq!(
+            config::parse(&value.to_string(), Format::Json, Path::new(".")).is_ok(),
+            valid
+        );
     }
 }

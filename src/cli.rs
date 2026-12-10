@@ -229,6 +229,7 @@ fn execute(args: Args) -> Result<i32, (i32, String)> {
     for key in [
         "failure",
         "queue-timeout",
+        "memory-scope",
         "reserve-memory",
         "service-failure",
     ] {
@@ -358,26 +359,32 @@ fn resolve_budget(
         (None, Some(b)) => b,
         (None, None) => 1000,
     };
-    let reserve = config
-        .scheduling
-        .reserve_memory
-        .map(|m| m.0)
-        .unwrap_or_else(|| {
-            snapshot
-                .memory_available
-                .map_or(256 * 1024 * 1024, |n| (n / 100 * 15).max(256 * 1024 * 1024))
-        });
     let requested_memory = config
         .scheduling
         .memory
         .as_ref()
         .and_then(Auto::explicit)
         .map(|m| m.0);
-    let available = snapshot.memory_available.map(|n| n.saturating_sub(reserve));
-    let memory = match (requested_memory, available) {
-        (Some(a), Some(b)) => Some(a.min(b)),
-        (a, None) => a,
-        (None, b) => b,
+    let memory_scope = config.scheduling.memory_scope.unwrap_or_default();
+    let (memory, reserve) = match memory_scope {
+        MemoryScope::Host => {
+            let reserve = config.scheduling.reserve_memory.map_or_else(
+                || {
+                    snapshot
+                        .memory_available
+                        .map_or(256 * 1024 * 1024, |n| (n / 100 * 15).max(256 * 1024 * 1024))
+                },
+                |m| m.0,
+            );
+            let available = snapshot.memory_available.map(|n| n.saturating_sub(reserve));
+            let memory = match (requested_memory, available) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, None) => a,
+                (None, b) => b,
+            };
+            (memory, reserve)
+        }
+        MemoryScope::Project => (requested_memory, 0),
     };
     if cpu == 0 || memory == Some(0) {
         return Err(
@@ -391,7 +398,7 @@ fn resolve_budget(
         .and_then(Auto::explicit)
         .copied()
         .unwrap_or_else(|| {
-            if snapshot.memory_available.is_none() {
+            if memory_scope == MemoryScope::Host && snapshot.memory_available.is_none() {
                 1
             } else {
                 (cpu / 1000).max(1) as usize
@@ -406,9 +413,98 @@ fn resolve_budget(
         jobs,
         cpu,
         memory,
+        memory_scope,
         reserve_memory: reserve,
         queue_timeout,
     };
-    let details = json!({"jobs":jobs,"requested_cpu_millicores":requested_cpu,"cpu_millicores":cpu,"requested_memory_bytes":requested_memory,"memory_bytes":memory,"reserve_memory_bytes":reserve,"provenance":provenance,"discovered":snapshot,"queue_timeout_ms":queue_timeout.map(|d|d.as_millis())});
+    let details = json!({"jobs":jobs,"requested_cpu_millicores":requested_cpu,"cpu_millicores":cpu,"requested_memory_bytes":requested_memory,"memory_bytes":memory,"memory_scope":memory_scope,"reserve_memory_bytes":reserve,"provenance":provenance,"discovered":snapshot,"queue_timeout_ms":queue_timeout.map(|d|d.as_millis())});
     Ok((budget, details))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scheduler::{Action, QueueReason, Snapshot, State};
+    use std::path::Path;
+
+    #[test]
+    fn project_memory_admits_pre_push_at_zero_host_headroom() {
+        const GIB: u64 = 1 << 30;
+        let source = r#"
+version: 1
+scheduling:
+  jobs: 2
+  cpu: 2
+  memory: 6GiB
+tasks:
+  check:
+    kind: service
+    command: [check-server]
+    resources: {cpu: 1, memory: 4GiB}
+    readiness: {type: stdio, stream: stdout, contains: READY}
+  lint:
+    kind: task
+    command: [lint]
+    resources: {cpu: 1, memory: 2GiB}
+    depends_on: [{task: check, when: ready}]
+groups:
+  pre-push: [lint]
+"#;
+        let (mut config, provenance) =
+            config::parse_with_sources(source, config::Format::Yaml, Path::new(".")).unwrap();
+        // macOS discovery reports zero available bytes at memory pressure level 2.
+        let host = platform::ResourceSnapshot {
+            cpu_millis: Some(2_000),
+            memory_available: Some(0),
+            critical_memory_pressure: false,
+            provenance: vec!["macOS memory pressure level=2".into()],
+            warnings: vec![],
+        };
+        assert!(resolve_budget(&config, &host, &provenance).is_err());
+
+        config.scheduling.memory_scope = Some(MemoryScope::Project);
+        let (budget, details) = resolve_budget(&config, &host, &provenance).unwrap();
+        assert_eq!(budget.memory, Some(6 * GIB));
+        assert_eq!(budget.reserve_memory, 0);
+        assert_eq!(details["memory_scope"], "project");
+        let selection = graph::select(&config, &["pre-push".into()]).unwrap();
+        let mut scheduler = Scheduler::new(&config, selection, budget).unwrap();
+        let mut snapshot = Snapshot {
+            available_memory: host.memory_available,
+            critical_memory_pressure: true,
+            ..Snapshot::default()
+        };
+        assert!(scheduler.tick(Duration::ZERO, &snapshot).is_empty());
+        assert!(matches!(
+            scheduler.state("check"),
+            Some(State::Queued {
+                reason: QueueReason::LiveMemoryPressure,
+                ..
+            })
+        ));
+
+        // Headroom stays zero as the host moves from critical to warning.
+        snapshot.critical_memory_pressure = false;
+        assert_eq!(
+            scheduler.tick(Duration::ZERO, &snapshot),
+            [Action::Launch("check".into())]
+        );
+        scheduler.started("check").unwrap();
+        scheduler.ready("check").unwrap();
+        // The excess observed usage leaves too little room for lint's reservation.
+        snapshot.usage.insert("check".into(), 5 * GIB);
+        assert!(scheduler.tick(Duration::from_secs(1), &snapshot).is_empty());
+        assert!(matches!(
+            scheduler.state("lint"),
+            Some(State::Queued {
+                reason: QueueReason::LiveMemoryPressure,
+                ..
+            })
+        ));
+        snapshot.usage.insert("check".into(), 4 * GIB);
+        assert_eq!(
+            scheduler.tick(Duration::from_secs(2), &snapshot),
+            [Action::Launch("lint".into())]
+        );
+    }
 }

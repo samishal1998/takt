@@ -77,11 +77,20 @@ defaults; resource dimensions inherit independently. Requests declared in
 | Memory | Positive integer followed by `B`, `KiB`, `MiB`, `GiB`, or `TiB` | `512MiB` |
 | Duration | Positive integer followed by `ms`, `s`, `m`, or `h` | `250ms`, `5m` |
 
-Aggregate CPU and memory also accept `auto`. Host ceilings bound the effective
-budget even when you provide explicit values. Automatic memory reserve is the
-larger of 256 MiB or 15% of initial available headroom; `scheduling.reserve_memory`
-sets an explicit reserve. Inferred task requests begin at 1 CPU and 1 GiB and may
-shrink to fit total capacity. Explicit requests that cannot fit are errors.
+Aggregate CPU and memory also accept `auto`. Host ceilings bound CPU and, with
+the default `scheduling.memory_scope: host`, also bound memory. Automatic memory
+reserve is the larger of 256 MiB or 15% of initial available headroom.
+`scheduling.reserve_memory` sets an explicit host memory reserve. Inferred task
+requests begin at 1 CPU and 1 GiB and may shrink to fit total capacity. Explicit
+requests that cannot fit are errors.
+
+`scheduling.memory_scope: project` requires a fixed `scheduling.memory` value,
+for example `6GiB`. It uses that value as the aggregate budget. Admission counts
+the greater of each active task tree's reservation and its latest measured usage.
+Host headroom, `reserve_memory`, and macOS warning-level memory pressure do not
+affect project admission. On macOS, critical memory pressure pauses new work in
+the queue until pressure drops or the queue timeout expires. Takt's workload
+memory limits and the operating system's limits still apply.
 
 `scheduling.queue_timeout` defaults to `120s` and counts waiting for capacity,
 excluding ordinary dependency waiting. Task `timeout` starts after execution is

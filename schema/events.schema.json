@@ -115,7 +115,7 @@
     },
     "snapshot": {
       "type": "object", "required": ["cpu_millis", "memory_available", "provenance", "warnings"],
-      "properties": { "cpu_millis": { "$ref": "#/$defs/nullableUint" }, "memory_available": { "$ref": "#/$defs/nullableUint" }, "provenance": { "type": "array", "items": { "type": "string" } }, "warnings": { "type": "array", "items": { "type": "string" } } }
+      "properties": { "cpu_millis": { "$ref": "#/$defs/nullableUint" }, "memory_available": { "$ref": "#/$defs/nullableUint" }, "critical_memory_pressure": { "type": "boolean" }, "provenance": { "type": "array", "items": { "type": "string" } }, "warnings": { "type": "array", "items": { "type": "string" } } }
     },
     "capabilities": {
       "type": "object", "required": ["cpu", "aggregate_memory", "per_task_memory", "process_tree_containment", "descendant_accounting", "swap", "details"],
@@ -125,7 +125,7 @@
       "type": "object", "required": ["jobs", "requested_cpu_millicores", "cpu_millicores", "requested_memory_bytes", "memory_bytes", "reserve_memory_bytes", "provenance", "discovered", "queue_timeout_ms"],
       "properties": {
         "jobs": { "type": "integer", "minimum": 1 }, "requested_cpu_millicores": { "$ref": "#/$defs/nullableUint" }, "cpu_millicores": { "type": "integer", "minimum": 1 }, "requested_memory_bytes": { "$ref": "#/$defs/nullableUint" }, "memory_bytes": { "$ref": "#/$defs/nullableUint" }, "reserve_memory_bytes": { "$ref": "#/$defs/uint" },
-        "provenance": { "type": "object", "additionalProperties": { "type": "string" } }, "discovered": { "$ref": "#/$defs/snapshot" }, "queue_timeout_ms": { "$ref": "#/$defs/nullableUint" }
+        "memory_scope": { "enum": ["host", "project"] }, "provenance": { "type": "object", "additionalProperties": { "type": "string" } }, "discovered": { "$ref": "#/$defs/snapshot" }, "queue_timeout_ms": { "$ref": "#/$defs/nullableUint" }
       }
     }
   }

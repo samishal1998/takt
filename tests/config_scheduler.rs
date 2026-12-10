@@ -29,6 +29,7 @@ fn budget(jobs: usize, cpu: u64, memory: u64) -> Budget {
         jobs,
         cpu,
         memory: Some(memory),
+        memory_scope: MemoryScope::Host,
         reserve_memory: 0,
         queue_timeout: Some(Duration::from_secs(120)),
     }
@@ -508,7 +509,7 @@ fn live_memory_counts_only_unconsumed_reservations() {
     let mut s = scheduler(&config, budget(2, 2000, 200));
     let snapshot = Snapshot {
         available_memory: Some(150),
-        usage: BTreeMap::new(),
+        ..Snapshot::default()
     };
     assert_eq!(launch_ids(&s.tick(Duration::ZERO, &snapshot)), ["a"]);
     assert!(matches!(
@@ -521,6 +522,7 @@ fn live_memory_counts_only_unconsumed_reservations() {
     let snapshot = Snapshot {
         available_memory: Some(120),
         usage: BTreeMap::from([("a".into(), 80)]),
+        ..Snapshot::default()
     };
     assert_eq!(
         launch_ids(&s.tick(Duration::from_secs(1), &snapshot)),
@@ -743,7 +745,7 @@ fn resource_deadline_does_not_count_dependency_wait() {
         Duration::ZERO,
         &Snapshot {
             available_memory: Some(1),
-            usage: BTreeMap::new(),
+            ..Snapshot::default()
         },
     );
     s.tick(Duration::from_secs(120), &Snapshot::default());

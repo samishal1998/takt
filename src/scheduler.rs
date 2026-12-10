@@ -14,6 +14,7 @@ pub struct Budget {
     pub jobs: usize,
     pub cpu: u64,
     pub memory: Option<u64>,
+    pub memory_scope: MemoryScope,
     pub reserve_memory: u64,
     pub queue_timeout: Option<Duration>,
 }
@@ -27,6 +28,7 @@ pub struct TaskRequest {
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub available_memory: Option<u64>,
+    pub critical_memory_pressure: bool,
     pub usage: BTreeMap<String, u64>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -448,12 +450,33 @@ impl Scheduler {
         if (cpu as u128) + (request.cpu as u128) > self.budget.cpu as u128 {
             return Some(QueueReason::CpuBudget);
         }
+        let reserved = u128::from(memory) + u128::from(request.memory);
         if self
             .budget
             .memory
-            .is_some_and(|limit| (memory as u128) + (request.memory as u128) > limit as u128)
+            .is_some_and(|limit| reserved > u128::from(limit))
         {
             return Some(QueueReason::MemoryBudget);
+        }
+        if self.budget.memory_scope == MemoryScope::Project {
+            if snapshot.critical_memory_pressure {
+                return Some(QueueReason::LiveMemoryPressure);
+            }
+            let observed_excess: u128 = self
+                .active()
+                .iter()
+                .map(|id| {
+                    let observed = snapshot.usage.get(*id).copied().unwrap_or(0);
+                    u128::from(observed.saturating_sub(self.requests[*id].memory))
+                })
+                .sum();
+            // Observed usage can fall while a service stays ready, so this is
+            // live pressure rather than a reservation deadlock.
+            return self
+                .budget
+                .memory
+                .filter(|&limit| reserved + observed_excess > u128::from(limit))
+                .map(|_| QueueReason::LiveMemoryPressure);
         }
         if let Some(available) = snapshot.available_memory {
             // Available memory already excludes observed allocations. Only reserve the unconsumed remainder.

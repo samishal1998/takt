@@ -49,8 +49,10 @@ streams, invalid UTF-8, event sequences, immediate and split stdio readiness,
 TCP/HTTP/UDP, wrong UDP peers/payloads, unhealthy HTTP retries, impossible service
 reservations, timeout edge classification, cwd/environment removal, strict parsing,
 discovery ambiguity, and ordinary exit 137. Native macOS additionally checks
-required aggregate-memory refusal. Pure model/platform tests complement these
-process tests; none substitutes for real controller evidence.
+required aggregate-memory refusal and project admission at warning and critical
+pressure. The pressure test uses Clang to build a test-only shim for the sysctl
+read. Pure model/platform tests complement these process tests; none substitutes
+for real controller evidence.
 
 Fallback regressions use `regroup-tree` and `regroup-child` to place a 48 MiB
 allocator in a separate process group while its parent uses little memory. The

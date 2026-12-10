@@ -140,7 +140,10 @@ pub fn run(
         None,
         json!({"capabilities":protection.capabilities}),
     );
-    for warning in platform::discover().warnings {
+    let observation = platform::discover();
+    let mut available_memory = observation.memory_available;
+    let mut critical_memory_pressure = observation.critical_memory_pressure;
+    for warning in observation.warnings {
         output.emit("warning", None, json!({"message":warning}));
     }
     if budget.memory.is_none() {
@@ -163,7 +166,6 @@ pub fn run(
     let mut poll_failed = false;
     let mut queue_reported = BTreeMap::new();
     let mut next_token = 1usize;
-    let mut observation = platform::discover();
     let mut next_observation = Instant::now();
     let mut aggregate_oom = protection.aggregate_oom_kills();
     let mut cached_usage = BTreeMap::new();
@@ -218,8 +220,10 @@ pub fn run(
             .values()
             .any(|task| task.child.needs_process_observation());
         let sample_descendants = now >= next_observation && fallback_observation;
-        if sample_usage {
-            observation = platform::discover();
+        if sample_usage && (budget.memory_scope == MemoryScope::Host || cfg!(target_os = "macos")) {
+            let observation = platform::discover();
+            available_memory = observation.memory_available;
+            critical_memory_pressure = observation.critical_memory_pressure;
         }
         if sample_usage || sample_descendants {
             next_observation = now + Duration::from_millis(200);
@@ -479,7 +483,8 @@ pub fn run(
         actions.extend(scheduler.tick(
             started.elapsed(),
             &Snapshot {
-                available_memory: observation.memory_available,
+                available_memory,
+                critical_memory_pressure,
                 usage,
             },
         ));

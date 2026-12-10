@@ -103,6 +103,9 @@ and the [runtime contract](docs/runtime.md).
 Requests reserve scheduling capacity. Limits ask for enforcement. An estimated
 request never silently becomes a per-task hard limit. Explicit requests that do
 not fit the effective budget are rejected; only inferred defaults can shrink.
+Set `scheduling.memory_scope: project` with a fixed `scheduling.memory` to
+schedule against the project's memory budget independently of host headroom.
+On macOS, critical memory pressure still queues new work until pressure drops.
 
 `--enforcement auto` applies available delegated Linux controllers and reports
 fallbacks. `required` refuses before executing project commands when requested

@@ -110,6 +110,7 @@ pub fn parse_with_sources(
         ("jobs", config.scheduling.jobs.is_some()),
         ("cpu", config.scheduling.cpu.is_some()),
         ("memory", config.scheduling.memory.is_some()),
+        ("memory-scope", config.scheduling.memory_scope.is_some()),
         ("reserve-memory", config.scheduling.reserve_memory.is_some()),
         ("queue-timeout", config.scheduling.queue_timeout.is_some()),
         ("enforcement", presence.enforcement.is_some()),
